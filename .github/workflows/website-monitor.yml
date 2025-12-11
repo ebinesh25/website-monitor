@@ -1,0 +1,54 @@
+name: Website Monitor
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+  schedule:
+    # Run continuously - this will keep the monitoring active
+    - cron: '*/5 * * * *'  # Every 5 minutes (to restart if stopped)
+
+jobs:
+  monitor:
+    runs-on: ubuntu-latest
+
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+
+    - name: Set up Python
+      uses: actions/setup-python@v4
+      with:
+        python-version: '3.11'
+
+    - name: Install dependencies
+      run: |
+        python -m pip install --upgrade pip
+        pip install -r requirements.txt
+
+    - name: Set up config file from secrets
+      run: |
+        cat > config.json << EOF
+        {
+          "website_url": "https://www.placementpreparation.io/blog/",
+          "check_interval": 1,
+          "timeout": 10,
+          "notification_method": "${{ secrets.NOTIFICATION_METHOD || 'webhook' }}",
+          "webhook": {
+            "url": "${{ secrets.WEBHOOK_URL }}",
+            "enabled": ${{ secrets.WEBHOOK_ENABLED != 'false' }}
+          },
+          "email": {
+            "smtp_server": "smtp.gmail.com",
+            "smtp_port": 587,
+            "sender_email": "${{ secrets.SENDER_EMAIL }}",
+            "sender_password": "${{ secrets.SENDER_PASSWORD }}",
+            "recipients": ${{ secrets.EMAIL_RECIPIENTS }}
+          }
+        }
+        EOF
+
+    - name: Run website monitor
+      run: |
+        # Set a timeout to prevent infinite running (GitHub Actions has limits)
+        timeout 4m python monitor.py || echo "Monitoring stopped by timeout"
