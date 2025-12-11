@@ -28,13 +28,13 @@ jobs:
 
     - name: Set up config file from secrets
       run: |
-        cat > config.json << EOF
+        cat > config.json << 'EOF'
         {
-          "websites": ${{ secrets.WEBSITES || '["https://www.placementpreparation.io/blog/", "https://www.google.com", "https://www.github.com"]' }},
-          "check_interval": ${{ secrets.CHECK_INTERVAL || 1 }},
-          "timeout": ${{ secrets.TIMEOUT || 10 }},
-          "periodic_alert_interval": ${{ secrets.PERIODIC_ALERT_INTERVAL || 900 }},
-          "notification_method": "${{ secrets.NOTIFICATION_METHOD || 'webhook' }}",
+          "websites": ${{ secrets.WEBSITES != '' && startsWith(secrets.WEBSITES, '[') && secrets.WEBSITES || '["https://www.placementpreparation.io/blog/", "https://www.google.com", "https://www.github.com"]' }},
+          "check_interval": ${{ secrets.CHECK_INTERVAL != '' && secrets.CHECK_INTERVAL || 1 }},
+          "timeout": ${{ secrets.TIMEOUT != '' && secrets.TIMEOUT || 10 }},
+          "periodic_alert_interval": ${{ secrets.PERIODIC_ALERT_INTERVAL != '' && secrets.PERIODIC_ALERT_INTERVAL || 900 }},
+          "notification_method": "${{ secrets.NOTIFICATION_METHOD != '' && secrets.NOTIFICATION_METHOD || 'webhook' }}",
           "webhook": {
             "url": "${{ secrets.WEBHOOK_URL }}",
             "enabled": ${{ secrets.WEBHOOK_ENABLED != 'false' }}
@@ -44,7 +44,7 @@ jobs:
             "smtp_port": 587,
             "sender_email": "${{ secrets.SENDER_EMAIL }}",
             "sender_password": "${{ secrets.SENDER_PASSWORD }}",
-            "recipients": ${{ secrets.EMAIL_RECIPIENTS }}
+            "recipients": ${{ secrets.EMAIL_RECIPIENTS != '' && secrets.EMAIL_RECIPIENTS || '[]' }}
           }
         }
         EOF
