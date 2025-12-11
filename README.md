@@ -7,6 +7,7 @@ A Python script that continuously monitors **multiple websites** and sends alert
 - **Monitor multiple websites simultaneously** (configurable array)
 - Checks each website status every second (configurable)
 - **Google Chat webhook notifications** with threading support (one thread per website)
+- **Periodic alerts every 15 minutes** for sites that remain down (configurable)
 - Email alerts as backup option
 - Sends recovery alerts when websites come back online
 - Individual downtime tracking for each website
@@ -93,6 +94,7 @@ If you prefer email notifications instead of Google Chat:
 #### Optional Secrets:
 - `CHECK_INTERVAL`: Seconds between checks (default: 1)
 - `TIMEOUT`: Request timeout in seconds (default: 10)
+- `PERIODIC_ALERT_INTERVAL`: Seconds between periodic alerts for sites that remain down (default: 900 = 15 minutes)
 
 4. Enable GitHub Actions in your repository
 
@@ -134,6 +136,7 @@ The monitor uses a `config.json` file for settings:
   - Example: `["https://example.com", "https://api.example.com", "https://status.example.com"]`
 - **`check_interval`**: Seconds between checks for all websites (default: 1)
 - **`timeout`**: Request timeout in seconds for all websites (default: 10)
+- **`periodic_alert_interval`**: Seconds between periodic alerts for sites that remain down (default: 900 = 15 minutes)
 - **`notification_method`**: `"webhook"` or `"email"` (default: `"webhook"`)
 - **`webhook`**: Google Chat webhook configuration
   - **`url`**: Your Google Chat webhook URL
@@ -176,6 +179,21 @@ Downtime Duration: 30.00 seconds
 The website is now reachable again. Service has been restored.
 ```
 
+### Periodic Alert
+If a site remains down, periodic alerts are sent every 15 minutes (configurable):
+```
+⚠️ Website Still Down - Periodic Alert
+
+Website: https://www.placementpreparation.io/blog/
+Status: STILL DOWN
+Time: 2024-01-15T10:45:15.123456
+Status Code: 522
+Error: Connection timeout
+Downtime Duration: 900.00 seconds (15.0 minutes)
+
+The website is still unreachable. This is a periodic reminder.
+```
+
 ## Email Setup (Gmail Example)
 
 1. Enable 2-factor authentication on your Gmail account
@@ -206,8 +224,13 @@ Press Ctrl+C to stop monitoring
 🚨 2024-01-15 10:30:15 - www.placementpreparation.io/blog/ is DOWN! Code: 522
 ✅ Alert sent to Google Chat webhook for https://www.placementpreparation.io/blog/
 ✅ 2024-01-15 10:30:16 - www.google.com is UP (Code: 200, Time: 0.145s)
-🚨 2024-01-15 10:30:16 - www.placementpreparation.io/blog/ Still DOWN (Down for 1.00s)
-✅ 2024-01-15 10:30:45 - www.placementpreparation.io/blog/ is UP! (Down for 30.00s)
+🚨 2024-01-15 10:30:16 - www.placementpreparation.io/blog/ Still DOWN (Down for 0.1 min)
+[... more status checks ...]
+🚨 2024-01-15 10:44:16 - www.placementpreparation.io/blog/ Still DOWN (Down for 14.0 min)
+⚠️ 2024-01-15 10:45:16 - www.placementpreparation.io/blog/ Still DOWN (Down for 15.0 min) - SENDING PERIODIC ALERT
+✅ Periodic alert sent to Google Chat webhook for www.placementpreparation.io/blog/
+🚨 2024-01-15 10:46:16 - www.placementpreparation.io/blog/ Still DOWN (Down for 16.0 min)
+✅ 2024-01-15 10:50:30 - www.placementpreparation.io/blog/ is UP! (Down for 20.25 min)
 ✅ Recovery alert sent to Google Chat webhook for https://www.placementpreparation.io/blog/
 ```
 
