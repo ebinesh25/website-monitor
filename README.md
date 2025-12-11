@@ -1,17 +1,18 @@
 # Website Monitor
 
-A Python script that continuously monitors website availability and sends alerts via **Google Chat webhooks** (default) or email when the site goes down.
+A Python script that continuously monitors **multiple websites** and sends alerts via **Google Chat webhooks** (default) or email when any site goes down.
 
 ## Features
 
-- Checks website status every second (configurable)
-- **Google Chat webhook notifications** with threading support
+- **Monitor multiple websites simultaneously** (configurable array)
+- Checks each website status every second (configurable)
+- **Google Chat webhook notifications** with threading support (one thread per website)
 - Email alerts as backup option
-- Sends recovery alerts when website comes back online
-- Tracks downtime duration
-- Easy configuration via JSON file
+- Sends recovery alerts when websites come back online
+- Individual downtime tracking for each website
+- Easy configuration via JSON file or GitHub secrets
 - Runs on GitHub Actions for continuous monitoring
-- Threaded messages in Google Chat for organized monitoring
+- Threaded messages in Google Chat for organized monitoring per site
 
 ## Setup
 
@@ -45,6 +46,7 @@ A Python script that continuously monitors website availability and sends alerts
 3. Configure webhook settings:
    - Edit `config.json` and replace `YOUR_GOOGLE_CHAT_WEBHOOK_URL_HERE` with your actual webhook URL
    - Set `"notification_method": "webhook"` (this is the default)
+   - Modify the `websites` array to include all sites you want to monitor
 
 4. Run the monitor:
    ```bash
@@ -60,6 +62,7 @@ If you prefer email notifications instead of Google Chat:
    - Set `"notification_method": "email"`
    - Fill in your email SMTP settings
    - For Gmail, use an App Password (not your regular password)
+   - Modify the `websites` array to include all sites you want to monitor
 
 3. Run the monitor:
    ```bash
@@ -72,6 +75,10 @@ If you prefer email notifications instead of Google Chat:
 2. Push the code to your repository
 3. Set up repository secrets (Go to Settings → Secrets and variables → Actions):
 
+#### Required Secrets:
+- `WEBSITES`: JSON array of websites to monitor (e.g., `["https://example.com", "https://api.example.com"]`)
+  - If not provided, defaults to `["https://www.placementpreparation.io/blog/", "https://www.google.com", "https://www.github.com"]`
+
 #### For Google Chat Webhook:
 - `WEBHOOK_URL`: Your Google Chat webhook URL
 - `WEBHOOK_ENABLED`: `true` (or omit, defaults to true)
@@ -83,6 +90,10 @@ If you prefer email notifications instead of Google Chat:
 - `EMAIL_RECIPIENTS`: JSON array of recipient emails (e.g., `["alert1@example.com", "alert2@example.com"]`)
 - `NOTIFICATION_METHOD`: `email`
 
+#### Optional Secrets:
+- `CHECK_INTERVAL`: Seconds between checks (default: 1)
+- `TIMEOUT`: Request timeout in seconds (default: 10)
+
 4. Enable GitHub Actions in your repository
 
 ## Configuration
@@ -91,7 +102,11 @@ The monitor uses a `config.json` file for settings:
 
 ```json
 {
-  "website_url": "https://www.placementpreparation.io/blog/",
+  "websites": [
+    "https://www.placementpreparation.io/blog/",
+    "https://www.google.com",
+    "https://www.github.com"
+  ],
   "check_interval": 1,
   "timeout": 10,
   "notification_method": "webhook",
@@ -114,9 +129,11 @@ The monitor uses a `config.json` file for settings:
 
 ### Configuration Options
 
-- **`website_url`**: The URL to monitor
-- **`check_interval`**: Seconds between checks (default: 1)
-- **`timeout`**: Request timeout in seconds (default: 10)
+- **`websites`**: Array of website URLs to monitor
+  - Each website gets its own monitoring thread and status tracking
+  - Example: `["https://example.com", "https://api.example.com", "https://status.example.com"]`
+- **`check_interval`**: Seconds between checks for all websites (default: 1)
+- **`timeout`**: Request timeout in seconds for all websites (default: 10)
 - **`notification_method`**: `"webhook"` or `"email"` (default: `"webhook"`)
 - **`webhook`**: Google Chat webhook configuration
   - **`url`**: Your Google Chat webhook URL
@@ -170,22 +187,28 @@ The website is now reachable again. Service has been restored.
 
 ## Monitoring Output
 
-The script provides real-time status updates:
+The script provides real-time status updates for all monitored websites:
 
 ```
-Starting website monitor for: https://www.placementpreparation.io/blog/
+Starting website monitor for 3 websites:
+  1. https://www.placementpreparation.io/blog/
+  2. https://www.google.com
+  3. https://www.github.com
 Check interval: 1 second(s)
 Notification method: WEBHOOK
 Webhook enabled: True
 Webhook configured: ✓
 Press Ctrl+C to stop monitoring
---------------------------------------------------
-✅ 2024-01-15 10:30:00 - Site is UP (Code: 200, Time: 0.234s)
-🚨 2024-01-15 10:30:15 - Site is DOWN! Code: 522
-✅ Alert sent to Google Chat webhook
-🚨 2024-01-15 10:30:16 - Still DOWN (Down for 1.00s)
-✅ 2024-01-15 10:30:45 - Site is UP! (Down for 30.00s)
-✅ Recovery alert sent to Google Chat webhook
+----------------------------------------------------------------------
+✅ 2024-01-15 10:30:00 - www.placementpreparation.io/blog/ is UP (Code: 200, Time: 0.234s)
+✅ 2024-01-15 10:30:01 - www.google.com is UP (Code: 200, Time: 0.123s)
+✅ 2024-01-15 10:30:02 - www.github.com is UP (Code: 200, Time: 0.456s)
+🚨 2024-01-15 10:30:15 - www.placementpreparation.io/blog/ is DOWN! Code: 522
+✅ Alert sent to Google Chat webhook for https://www.placementpreparation.io/blog/
+✅ 2024-01-15 10:30:16 - www.google.com is UP (Code: 200, Time: 0.145s)
+🚨 2024-01-15 10:30:16 - www.placementpreparation.io/blog/ Still DOWN (Down for 1.00s)
+✅ 2024-01-15 10:30:45 - www.placementpreparation.io/blog/ is UP! (Down for 30.00s)
+✅ Recovery alert sent to Google Chat webhook for https://www.placementpreparation.io/blog/
 ```
 
 ## Email Alerts (Alternative to Google Chat)

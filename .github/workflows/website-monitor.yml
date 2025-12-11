@@ -30,9 +30,9 @@ jobs:
       run: |
         cat > config.json << EOF
         {
-          "website_url": "https://www.placementpreparation.io/blog/",
-          "check_interval": 1,
-          "timeout": 10,
+          "websites": ${{ secrets.WEBSITES || '["https://www.placementpreparation.io/blog/", "https://www.google.com", "https://www.github.com"]' }},
+          "check_interval": ${{ secrets.CHECK_INTERVAL || 1 }},
+          "timeout": ${{ secrets.TIMEOUT || 10 }},
           "notification_method": "${{ secrets.NOTIFICATION_METHOD || 'webhook' }}",
           "webhook": {
             "url": "${{ secrets.WEBHOOK_URL }}",

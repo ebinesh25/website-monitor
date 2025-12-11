@@ -17,9 +17,12 @@ from typing import Dict
 class WebsiteMonitor:
     def __init__(self, config_file: str = "config.json"):
         self.config = self.load_config(config_file)
-        self.is_down = False
-        self.down_since = None
-        self.thread_key = f"monitor-{self.config['website_url'].replace('https://', '').replace('http://', '').replace('/', '-')}"
+        self.websites = self.config["websites"]
+        self.site_status = {site: {"is_down": False, "down_since": None, "thread_key": self.generate_thread_key(site)} for site in self.websites}
+
+    def generate_thread_key(self, url: str) -> str:
+        """Generate thread key for website URL"""
+        return f"monitor-{url.replace('https://', '').replace('http://', '').replace('/', '-')}"
 
     def load_config(self, config_file: str) -> Dict:
         """Load configuration from JSON file"""
@@ -36,7 +39,11 @@ class WebsiteMonitor:
     def get_default_config(self) -> Dict:
         """Get default configuration"""
         return {
-            "website_url": "https://www.placementpreparation.io/blog/",
+            "websites": [
+                "https://www.placementpreparation.io/blog/",
+                "https://www.google.com",
+                "https://www.github.com"
+            ],
             "check_interval": 1,
             "timeout": 10,
             "notification_method": "webhook",  # "webhook" or "email"
@@ -53,11 +60,11 @@ class WebsiteMonitor:
             }
         }
 
-    def check_website(self) -> Dict:
+    def check_website(self, url: str) -> Dict:
         """Check website status and return response details"""
         try:
             response = requests.get(
-                self.config["website_url"],
+                url,
                 timeout=self.config["timeout"]
             )
 
@@ -65,7 +72,7 @@ class WebsiteMonitor:
                 "status_code": response.status_code,
                 "response_time": response.elapsed.total_seconds(),
                 "is_up": response.status_code < 400,
-                "url": self.config["website_url"],
+                "url": url,
                 "timestamp": datetime.now().isoformat()
             }
         except requests.exceptions.RequestException as e:
@@ -73,7 +80,7 @@ class WebsiteMonitor:
                 "status_code": None,
                 "response_time": None,
                 "is_up": False,
-                "url": self.config["website_url"],
+                "url": url,
                 "timestamp": datetime.now().isoformat(),
                 "error": str(e)
             }
@@ -172,6 +179,7 @@ This is an automated message from the website monitoring system.
     def send_webhook_alert(self, status_info: Dict) -> bool:
         """Send webhook alert when website is down"""
         webhook_config = self.config["webhook"]
+        thread_key = self.site_status[status_info['url']]['thread_key']
 
         if not webhook_config.get("enabled") or not webhook_config.get("url"):
             print("Webhook configuration incomplete. Skipping alert.")
@@ -188,7 +196,7 @@ This is an automated message from the website monitoring system.
                        f"**Error:** {status_info.get('error', 'No error details available')}\n\n"
                        f"The website appears to be unreachable. Please investigate immediately.",
                 "thread": {
-                    "threadKey": self.thread_key
+                    "threadKey": thread_key
                 }
             }
 
@@ -200,7 +208,7 @@ This is an automated message from the website monitoring system.
             )
 
             if response.status_code == 200:
-                print("✅ Alert sent to Google Chat webhook")
+                print(f"✅ Alert sent to Google Chat webhook for {status_info['url']}")
                 return True
             else:
                 print(f"❌ Failed to send webhook alert. Status: {response.status_code}, Response: {response.text}")
@@ -213,6 +221,7 @@ This is an automated message from the website monitoring system.
     def send_webhook_recovery(self, status_info: Dict, downtime_duration: float) -> bool:
         """Send webhook recovery alert when website is back up"""
         webhook_config = self.config["webhook"]
+        thread_key = self.site_status[status_info['url']]['thread_key']
 
         if not webhook_config.get("enabled") or not webhook_config.get("url"):
             print("Webhook configuration incomplete. Skipping recovery alert.")
@@ -230,7 +239,7 @@ This is an automated message from the website monitoring system.
                        f"**Downtime Duration:** {downtime_duration:.2f} seconds\n\n"
                        f"The website is now reachable again. Service has been restored.",
                 "thread": {
-                    "threadKey": self.thread_key
+                    "threadKey": thread_key
                 }
             }
 
@@ -242,7 +251,7 @@ This is an automated message from the website monitoring system.
             )
 
             if response.status_code == 200:
-                print("✅ Recovery alert sent to Google Chat webhook")
+                print(f"✅ Recovery alert sent to Google Chat webhook for {status_info['url']}")
                 return True
             else:
                 print(f"❌ Failed to send webhook recovery. Status: {response.status_code}, Response: {response.text}")
@@ -278,7 +287,10 @@ This is an automated message from the website monitoring system.
 
     def monitor(self):
         """Main monitoring loop"""
-        print(f"Starting website monitor for: {self.config['website_url']}")
+        print(f"Starting website monitor for {len(self.websites)} websites:")
+        for i, site in enumerate(self.websites, 1):
+            print(f"  {i}. {site}")
+
         print(f"Check interval: {self.config['check_interval']} second(s)")
         notification_method = self.config.get("notification_method", "webhook")
         print(f"Notification method: {notification_method.upper()}")
@@ -293,35 +305,40 @@ This is an automated message from the website monitoring system.
             print(f"Email recipients: {len(self.config['email']['recipients'])}")
 
         print("Press Ctrl+C to stop monitoring")
-        print("-" * 50)
+        print("-" * 70)
 
         while True:
             try:
-                status_info = self.check_website()
                 timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
-                if status_info["is_up"]:
-                    if self.is_down:
-                        # Site just came back up
-                        downtime_duration = time.time() - (self.down_since or time.time())
-                        print(f"✅ {timestamp} - Site is UP! (Down for {downtime_duration:.2f}s)")
-                        self.send_recovery(status_info, downtime_duration)
-                        self.is_down = False
-                        self.down_since = None
+                # Check each website
+                for website in self.websites:
+                    status_info = self.check_website(website)
+                    site_status = self.site_status[website]
+                    short_url = website.replace('https://', '').replace('http://', '')
+
+                    if status_info["is_up"]:
+                        if site_status["is_down"]:
+                            # Site just came back up
+                            downtime_duration = time.time() - (site_status["down_since"] or time.time())
+                            print(f"✅ {timestamp} - {short_url} is UP! (Down for {downtime_duration:.2f}s)")
+                            self.send_recovery(status_info, downtime_duration)
+                            site_status["is_down"] = False
+                            site_status["down_since"] = None
+                        else:
+                            print(f"✅ {timestamp} - {short_url} is UP (Code: {status_info['status_code']}, Time: {status_info['response_time']:.3f}s)")
                     else:
-                        print(f"✅ {timestamp} - Site is UP (Code: {status_info['status_code']}, Time: {status_info['response_time']:.3f}s)")
-                else:
-                    if not self.is_down:
-                        # Site just went down
-                        error_msg = status_info.get('error', f'Code: {status_info.get("status_code", "N/A")}')
-                        print(f"🚨 {timestamp} - Site is DOWN! {error_msg}")
-                        self.send_alert(status_info)
-                        self.is_down = True
-                        self.down_since = time.time()
-                    else:
-                        # Site is still down
-                        downtime_duration = time.time() - (self.down_since or time.time())
-                        print(f"🚨 {timestamp} - Still DOWN (Down for {downtime_duration:.2f}s)")
+                        if not site_status["is_down"]:
+                            # Site just went down
+                            error_msg = status_info.get('error', f'Code: {status_info.get("status_code", "N/A")}')
+                            print(f"🚨 {timestamp} - {short_url} is DOWN! {error_msg}")
+                            self.send_alert(status_info)
+                            site_status["is_down"] = True
+                            site_status["down_since"] = time.time()
+                        else:
+                            # Site is still down
+                            downtime_duration = time.time() - (site_status["down_since"] or time.time())
+                            print(f"🚨 {timestamp} - {short_url} Still DOWN (Down for {downtime_duration:.2f}s)")
 
                 time.sleep(self.config["check_interval"])
 
